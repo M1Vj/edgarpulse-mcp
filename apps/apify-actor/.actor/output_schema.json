@@ -1,0 +1,14 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "EdgarPulse Receipts",
+  "description": "edgarpulse_receipt_v1 JSON items written to the default dataset.",
+  "type": "object",
+  "properties": {
+    "receipts": {
+      "type": "string",
+      "title": "Receipts",
+      "description": "Hashed edgarpulse_receipt_v1 items from single-run executions.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
+    }
+  }
+}

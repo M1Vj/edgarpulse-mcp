@@ -1,0 +1,13 @@
+**/node_modules
+**/.git
+**/.env
+**/.env.*
+**/.dev.vars*
+**/.wrangler
+**/storage
+**/coverage
+**/dist
+**/*.log
+**/.DS_Store
+.github
+test

@@ -1,0 +1,22 @@
+{
+  "sec-filings-lookup": {
+    "eventTitle": "SEC Filings Lookup",
+    "eventDescription": "Company metadata and filtered recent SEC filings with EDGAR archive URLs.",
+    "eventPriceUsd": 0.01
+  },
+  "sec-xbrl-financials": {
+    "eventTitle": "SEC XBRL Financials",
+    "eventDescription": "Normalized annual and quarterly US-GAAP financial time series with filing provenance.",
+    "eventPriceUsd": 0.02
+  },
+  "sec-8k-events": {
+    "eventTitle": "SEC 8-K Event Screen",
+    "eventDescription": "Recent 8-K filings mapped from Item codes to structured event and risk flags.",
+    "eventPriceUsd": 0.015
+  },
+  "gleif-lei-verify": {
+    "eventTitle": "GLEIF LEI Verification",
+    "eventDescription": "LEI registration status, jurisdiction, addresses, renewal dates and parent relationships.",
+    "eventPriceUsd": 0.01
+  }
+}

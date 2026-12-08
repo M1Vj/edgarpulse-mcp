@@ -1,0 +1,683 @@
+{
+  "openapi": "3.0.2",
+  "info": {
+    "title": "EdgarPulse API",
+    "version": "1.0.0",
+    "description": "SEC EDGAR filings, normalized XBRL financials, 8-K event flags and GLEIF LEI verification, returned as hashed edgarpulse_receipt_v1 JSON.",
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/licenses/MIT"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://edgarpulse-mcp.bjmabansag22.workers.dev"
+    }
+  ],
+  "security": [
+    {
+      "ApiKeyAuth": []
+    },
+    {
+      "BearerAuth": []
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Service status",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Service is up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/lookup_company_filings": {
+      "post": {
+        "operationId": "lookup_company_filings",
+        "summary": "Look Up SEC Company Filings",
+        "description": "Resolve a ticker or CIK and return SEC company metadata plus recent filings (10-K, 10-Q, 8-K, Form 4 and others) with canonical EDGAR archive URLs.",
+        "x-price-usd": "0.010",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ticker_or_cik"
+                ],
+                "properties": {
+                  "ticker_or_cik": {
+                    "type": "string",
+                    "description": "Stock ticker (AAPL, BRK-B) or SEC CIK of up to 10 digits."
+                  },
+                  "form_types": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string"
+                    },
+                    "default": [
+                      "10-K",
+                      "10-Q",
+                      "8-K",
+                      "4"
+                    ],
+                    "description": "Exact SEC form types to include."
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "default": 20
+                  },
+                  "timestamp_utc": {
+                    "type": "string",
+                    "description": "Optional ISO-8601 UTC timestamp override for reproducible receipts."
+                  }
+                }
+              },
+              "example": {
+                "ticker_or_cik": "AAPL",
+                "form_types": [
+                  "10-K",
+                  "10-Q"
+                ],
+                "limit": 5
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Evidence receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or unknown company. Not billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required or payment could not be confirmed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SEC or GLEIF request failed. Not billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "SEC or GLEIF request timed out. Not billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/extract_xbrl_financials": {
+      "post": {
+        "operationId": "extract_xbrl_financials",
+        "summary": "Extract XBRL Financial Time Series",
+        "description": "Normalized annual and quarterly US-GAAP series (revenue, net income, assets, debt, diluted EPS and more) from SEC XBRL company facts, with tag, filing date and accession for every value.",
+        "x-price-usd": "0.020",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ticker_or_cik"
+                ],
+                "properties": {
+                  "ticker_or_cik": {
+                    "type": "string",
+                    "description": "Stock ticker (AAPL, BRK-B) or SEC CIK of up to 10 digits."
+                  },
+                  "metrics": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "revenue",
+                        "net_income",
+                        "operating_income",
+                        "total_assets",
+                        "total_liabilities",
+                        "cash_and_equivalents",
+                        "long_term_debt",
+                        "eps_diluted",
+                        "shares_outstanding"
+                      ]
+                    },
+                    "description": "Defaults to all metrics."
+                  },
+                  "years": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 15,
+                    "default": 5
+                  },
+                  "quarters": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 20,
+                    "default": 8
+                  },
+                  "timestamp_utc": {
+                    "type": "string",
+                    "description": "Optional ISO-8601 UTC timestamp override for reproducible receipts."
+                  }
+                }
+              },
+              "example": {
+                "ticker_or_cik": "AAPL",
+                "metrics": [
+                  "revenue",
+                  "net_income"
+                ],
+                "years": 3
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Evidence receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or unknown company. Not billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required or payment could not be confirmed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SEC or GLEIF request failed. Not billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "SEC or GLEIF request timed out. Not billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/screen_recent_8k_events": {
+      "post": {
+        "operationId": "screen_recent_8k_events",
+        "summary": "Screen Recent 8-K Events",
+        "description": "Map a company's recent 8-K Item codes to structured event and risk flags such as cybersecurity incidents, restatements, auditor changes and officer departures.",
+        "x-price-usd": "0.015",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ticker_or_cik"
+                ],
+                "properties": {
+                  "ticker_or_cik": {
+                    "type": "string",
+                    "description": "Stock ticker (AAPL, BRK-B) or SEC CIK of up to 10 digits."
+                  },
+                  "since": {
+                    "type": "string",
+                    "description": "Only filings on or after this date (YYYY-MM-DD)."
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "default": 20
+                  },
+                  "timestamp_utc": {
+                    "type": "string",
+                    "description": "Optional ISO-8601 UTC timestamp override for reproducible receipts."
+                  }
+                }
+              },
+              "example": {
+                "ticker_or_cik": "AAPL",
+                "limit": 10
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Evidence receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or unknown company. Not billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required or payment could not be confirmed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SEC or GLEIF request failed. Not billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "SEC or GLEIF request timed out. Not billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/verify_lei_entity": {
+      "post": {
+        "operationId": "verify_lei_entity",
+        "summary": "Verify LEI Legal Entity",
+        "description": "Check a Legal Entity Identifier against GLEIF: registration status, jurisdiction, addresses, renewal dates and direct/ultimate parents. Provide exactly one of 'lei' or 'legal_name'.",
+        "x-price-usd": "0.010",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "lei": {
+                    "type": "string",
+                    "description": "20-character LEI."
+                  },
+                  "legal_name": {
+                    "type": "string",
+                    "description": "Legal entity name to search."
+                  },
+                  "jurisdiction": {
+                    "type": "string",
+                    "description": "Optional ISO 3166 filter for name search, e.g. US-DE."
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10,
+                    "default": 5
+                  },
+                  "timestamp_utc": {
+                    "type": "string",
+                    "description": "Optional ISO-8601 UTC timestamp override for reproducible receipts."
+                  }
+                }
+              },
+              "example": {
+                "lei": "HWUPKR0MPOU8FGXBT394"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Evidence receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or unknown company. Not billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required or payment could not be confirmed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SEC or GLEIF request failed. Not billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "SEC or GLEIF request timed out. Not billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      },
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Receipt": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "tool",
+          "timestamp_utc",
+          "target_hash",
+          "status",
+          "summary",
+          "data",
+          "findings",
+          "sources",
+          "not_tested",
+          "receipt_sha256"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "enum": [
+              "edgarpulse_receipt_v1"
+            ]
+          },
+          "tool": {
+            "type": "string",
+            "enum": [
+              "lookup_company_filings",
+              "extract_xbrl_financials",
+              "screen_recent_8k_events",
+              "verify_lei_entity"
+            ]
+          },
+          "timestamp_utc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "target_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "partial"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "severity",
+                "locator",
+                "message"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warning",
+                    "info"
+                  ]
+                },
+                "locator": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "url",
+                "http_status",
+                "sha256",
+                "bytes"
+              ],
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "http_status": {
+                  "type": "integer"
+                },
+                "sha256": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "bytes": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "not_tested": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "item",
+                "reason"
+              ],
+              "properties": {
+                "item": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "receipt_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

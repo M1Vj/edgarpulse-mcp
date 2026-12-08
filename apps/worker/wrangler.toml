@@ -1,0 +1,15 @@
+name = "edgarpulse-mcp"
+main = "src/index.ts"
+compatibility_date = "2026-04-01"
+
+# Large companyfacts documents need more CPU than the free plan allows; deploy on Workers Paid.
+
+[vars]
+EDGARPULSE_PAYMENT_MODE = "hybrid"
+EDGARPULSE_X402_NETWORK = "eip155:8453"
+EDGARPULSE_X402_ASSET = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+
+# Configure secrets via `wrangler secret put`:
+# - EDGARPULSE_API_KEYS_SHA256
+# - EDGARPULSE_X402_PAY_TO
+# - EDGARPULSE_X402_FACILITATOR_URL

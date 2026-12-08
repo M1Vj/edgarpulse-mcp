@@ -1,0 +1,12 @@
+{
+  "actorSpecification": 1,
+  "name": "edgarpulse-mcp",
+  "title": "EdgarPulse MCP - SEC Filings, XBRL Financials, 8-K Flags & LEI Verification",
+  "description": "SEC EDGAR filings, normalized XBRL financial time series, 8-K event risk flags and GLEIF LEI verification from official public APIs, returned as SHA-256 hashed edgarpulse_receipt_v1 JSON.",
+  "version": "1.0",
+  "usesStandbyMode": true,
+  "input": "../apps/apify-actor/.actor/input_schema.json",
+  "output": "../apps/apify-actor/.actor/output_schema.json",
+  "dockerfile": "../apps/apify-actor/Dockerfile",
+  "webServerMcpPath": "/mcp"
+}

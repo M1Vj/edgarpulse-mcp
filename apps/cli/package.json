@@ -1,0 +1,9 @@
+{
+  "name": "@edgarpulse/cli",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "edgarpulse": "./src/cli.ts"
+  }
+}

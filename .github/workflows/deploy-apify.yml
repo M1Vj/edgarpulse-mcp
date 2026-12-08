@@ -1,0 +1,103 @@
+name: Deploy Apify Standby Actor
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "packages/core/**"
+      - "apps/apify-actor/**"
+      - ".actor/**"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/deploy-apify.yml"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      APIFY_ACTOR_SLUG: m1vj~edgarpulse-mcp
+      APIFY_ACTOR_VERSION: "1.0"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Apify deploy credentials
+        id: creds
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: |
+          if [ -z "$APIFY_TOKEN" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::APIFY_TOKEN secret not configured; skipping Apify Actor build."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Bun
+        if: steps.creds.outputs.configured == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.7"
+
+      - name: Install locked dependencies and verify
+        if: steps.creds.outputs.configured == 'true'
+        run: |
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun test
+
+      - name: Trigger staging build, verify Apify gitCommitId, then promote latest
+        if: steps.creds.outputs.configured == 'true'
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Uses direct Apify v2 REST API with zero unpinned CLI package execution.
+          # Build under non-production tag=staging first so latest never moves until
+          # status=SUCCEEDED, gitCommitId===GITHUB_SHA, and non-empty imageDigest are proven.
+          response="$(curl --fail-with-body --silent --show-error --max-time 90 \
+            -X POST \
+            -H "Authorization: Bearer ${APIFY_TOKEN}" \
+            "https://api.apify.com/v2/acts/${APIFY_ACTOR_SLUG}/builds?version=${APIFY_ACTOR_VERSION}&tag=staging&waitForFinish=60")"
+
+          build_id="$(printf '%s' "$response" | node -e 'const d = JSON.parse(require("fs").readFileSync(0,"utf8")).data; if (!d || !d.id) process.exit(1); console.log(d.id);')"
+          poll="$response"
+          status="$(printf '%s' "$poll" | node -e 'const d = JSON.parse(require("fs").readFileSync(0,"utf8")).data; console.log(d.status || "UNKNOWN");')"
+
+          if [ "$status" != "SUCCEEDED" ]; then
+            for _ in $(seq 1 36); do
+              sleep 5
+              poll="$(curl --fail-with-body --silent --show-error --max-time 30 \
+                -H "Authorization: Bearer ${APIFY_TOKEN}" \
+                "https://api.apify.com/v2/actor-builds/${build_id}")"
+              status="$(printf '%s' "$poll" | node -e 'const d = JSON.parse(require("fs").readFileSync(0,"utf8")).data; console.log(d.status || "UNKNOWN");')"
+              if [ "$status" = "SUCCEEDED" ] || [ "$status" = "FAILED" ] || [ "$status" = "ABORTED" ] || [ "$status" = "TIMED-OUT" ]; then
+                break
+              fi
+            done
+          fi
+
+          built_commit="$(printf '%s' "$poll" | node -e 'const d = JSON.parse(require("fs").readFileSync(0,"utf8")).data; console.log(d.gitCommitId || "");')"
+          image_digest="$(printf '%s' "$poll" | node -e 'const d = JSON.parse(require("fs").readFileSync(0,"utf8")).data; console.log(d.imageDigest || "");')"
+
+          echo "Apify staging build=${build_id} status=${status} gitCommitId=${built_commit} expectedCommit=${GITHUB_SHA} imageDigest=${image_digest}"
+          test "$status" = "SUCCEEDED"
+          test -n "$built_commit"
+          test -n "$image_digest"
+          test "$built_commit" = "$GITHUB_SHA"
+
+          # Promote verified build to latest only after exact SHA and digest checks pass.
+          promote="$(curl --fail-with-body --silent --show-error --max-time 30 \
+            -X PUT \
+            -H "Authorization: Bearer ${APIFY_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "{\"taggedBuilds\":{\"latest\":{\"buildId\":\"${build_id}\"}}}" \
+            "https://api.apify.com/v2/acts/${APIFY_ACTOR_SLUG}")"
+
+          promoted_id="$(printf '%s' "$promote" | node -e 'const d = JSON.parse(require("fs").readFileSync(0,"utf8")).data; console.log((d && d.taggedBuilds && d.taggedBuilds.latest && d.taggedBuilds.latest.buildId) || "");')"
+          echo "Promoted latest buildId=${promoted_id} (verified gitCommitId=${built_commit}, imageDigest=${image_digest})"
+          test "$promoted_id" = "$build_id"

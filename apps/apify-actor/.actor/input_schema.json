@@ -1,0 +1,30 @@
+{
+  "title": "EdgarPulse MCP Input",
+  "description": "Run one EdgarPulse tool, or connect in Apify Standby mode to POST /mcp or POST /v1/:tool.",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "tool": {
+      "title": "Tool",
+      "type": "string",
+      "description": "Which tool to run in single-run mode.",
+      "enum": [
+        "lookup_company_filings",
+        "extract_xbrl_financials",
+        "screen_recent_8k_events",
+        "verify_lei_entity"
+      ],
+      "default": "lookup_company_filings",
+      "editor": "select"
+    },
+    "arguments": {
+      "title": "Tool Arguments",
+      "type": "object",
+      "description": "JSON arguments for the selected tool, for example {\"ticker_or_cik\": \"AAPL\"} or {\"lei\": \"HWUPKR0MPOU8FGXBT394\"}.",
+      "editor": "json",
+      "default": { "ticker_or_cik": "AAPL" },
+      "prefill": { "ticker_or_cik": "AAPL" }
+    }
+  },
+  "required": ["tool", "arguments"]
+}

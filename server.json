@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.M1Vj/edgarpulse-mcp",
+  "title": "EdgarPulse MCP",
+  "description": "SEC EDGAR filings, XBRL financials, 8-K flags and GLEIF LEI checks with hashed receipts.",
+  "version": "1.0.0",
+  "repository": {
+    "url": "https://github.com/M1Vj/edgarpulse-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/m1vj/edgarpulse-mcp:1.0.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://edgarpulse-mcp.bjmabansag22.workers.dev/mcp"
+    }
+  ]
+}
