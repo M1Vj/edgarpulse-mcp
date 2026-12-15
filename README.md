@@ -1,5 +1,7 @@
 # EdgarPulse MCP
 
+**[Prepare a request to find SEC filings by ticker](https://m1vj.github.io/agentic-proof-web/tools/#edgarpulse)** in the free input builder. Copy the JSON into [EdgarPulse on Apify](https://apify.com/m1vj/edgarpulse-mcp) to run it for $0.010 per filing lookup. Confirm current pricing before starting.
+
 SEC EDGAR filings, normalized XBRL financials, 8-K event flags and GLEIF LEI checks for agents and diligence pipelines. It runs as an MCP server, a REST API with an OpenAPI 3.0.2 spec, an Apify Standby pay-per-event Actor, and a CLI.
 
 All data comes from official public APIs: `data.sec.gov`, `www.sec.gov` and `api.gleif.org`. No scraping, no browser, no proxy, no LLM. EdgarPulse is independent and is not affiliated with the SEC or GLEIF.
