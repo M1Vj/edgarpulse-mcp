@@ -9,6 +9,6 @@
   "output": "./output_schema.json",
   "dockerfile": "../Dockerfile",
   "dockerContextDir": "../../..",
-  "readme": "../../../README.md",
+  "readme": "./README.md",
   "webServerMcpPath": "/mcp"
 }

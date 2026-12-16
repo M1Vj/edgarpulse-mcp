@@ -258,7 +258,7 @@ describe("Apify Standby billing", () => {
     const base = new URL(`file://${root}apps/apify-actor/.actor/`);
     const actor = await Bun.file(new URL("actor.json", base).pathname).json();
     expect(new URL(`${actor.dockerContextDir}/`, base).pathname).toBe(root);
-    expect(new URL(actor.readme, base).pathname).toBe(`${root}README.md`);
+    expect(new URL(actor.readme, base).pathname).toBe(`${root}apps/apify-actor/.actor/README.md`);
   });
 });
 

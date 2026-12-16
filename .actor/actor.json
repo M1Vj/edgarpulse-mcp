@@ -5,6 +5,7 @@
   "description": "SEC EDGAR filings, normalized XBRL financial time series, 8-K event risk flags and GLEIF LEI verification from official public APIs, returned as SHA-256 hashed edgarpulse_receipt_v1 JSON.",
   "version": "1.0",
   "usesStandbyMode": true,
+  "readme": "../apps/apify-actor/.actor/README.md",
   "input": "../apps/apify-actor/.actor/input_schema.json",
   "output": "../apps/apify-actor/.actor/output_schema.json",
   "dockerfile": "../apps/apify-actor/Dockerfile",
