@@ -280,6 +280,8 @@ function buildPoints(
     const instants = new Map<string, InstantCandidate>();
     for (const group of groups) {
       group.sort((a, b) => a.filed.localeCompare(b.filed) || a.accn.localeCompare(b.accn));
+      // One filing reporting two different values for the same period has no revision order: withhold it.
+      if (group.some((a) => group.some((b) => a.accn === b.accn && a.val !== b.val))) continue;
       const original = group[0]!;
       const latest = group.at(-1)!;
       const label = labelPeriod(group, periodEnds, tag.startsWith("dei:"));
