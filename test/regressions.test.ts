@@ -161,6 +161,44 @@ describe("XBRL subsequent-event instants", () => {
     ).toEqual(expected);
   });
 
+  test("withholds a period when one filing gives two values for it, and collapses identical duplicates", async () => {
+    const conflict = { ...K23, end: "2023-12-31", val: 800 };
+    const prior = { ...K23, end: "2022-12-31", val: 600 };
+    const priorPoint = [2022, "FY", "2022-12-31", 600];
+    expect(await cash([balanceSheet, conflict, prior])).toEqual([priorPoint]);
+    expect(await cash([conflict, balanceSheet, prior])).toEqual([priorPoint]);
+    expect(await cash([balanceSheet, { ...balanceSheet }])).toEqual(expected);
+    const restatement = { ...K23, form: "10-K/A", accn: "0000123456-24-000051", filed: "2024-03-01", end: "2023-12-31", val: 800 };
+    expect(await cash([balanceSheet, restatement])).toEqual([[2023, "FY", "2023-12-31", 800]]);
+  });
+
+  test("reports a withheld conflicting period as a finding and partial status, in both input orders", async () => {
+    const conflict = { ...K23, end: "2023-12-31", val: 800 };
+    const prior = { ...K23, end: "2022-12-31", val: 600 };
+    async function receiptFor(entries: unknown[]) {
+      const facts = structuredClone(COMPANY_FACTS);
+      facts.facts["us-gaap"].CashAndCashEquivalentsAtCarryingValue.units.USD = entries as never;
+      const mock = mockFetch((url) => (url.includes("companyfacts") ? jsonOk(facts) : undefined));
+      return (await runTool(
+        "extract_xbrl_financials",
+        { ticker_or_cik: "TEST", metrics: ["cash_and_equivalents"] },
+        mock.options,
+      )) as EdgarPulseReceiptV1<XbrlFinancialsData>;
+    }
+    for (const entries of [[balanceSheet, conflict, prior], [conflict, balanceSheet, prior]]) {
+      const receipt = await receiptFor(entries);
+      const series = receipt.data.metrics.cash_and_equivalents!;
+      expect([...series.annual, ...series.quarterly].map((p) => [p.period_end, p.value])).toEqual([
+        ["2022-12-31", 600],
+      ]);
+      expect(receipt.status).toBe("partial");
+      expect(receipt.findings.map((f) => f.id)).toContain("CONFLICTING_FILING_VALUES:cash_and_equivalents");
+      expect(JSON.stringify(receipt.findings)).toContain("2023-12-31");
+    }
+    const clean = await receiptFor([balanceSheet, { ...balanceSheet }]);
+    expect(clean.findings.map((f) => f.id)).not.toContain("CONFLICTING_FILING_VALUES:cash_and_equivalents");
+  });
+
   test("keeps one cover-page share count per period, newest filing first", async () => {
     const facts = structuredClone(COMPANY_FACTS);
     delete (facts.facts["us-gaap"] as Record<string, unknown>)["CommonStockSharesOutstanding"];

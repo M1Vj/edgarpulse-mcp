@@ -262,9 +262,10 @@ function buildPoints(
   facts: FactsRoot,
   metric: MetricDefinition,
   periodEnds: Map<string, string>,
-): { annual: FinancialPoint[]; quarterly: FinancialPoint[] } {
+): { annual: FinancialPoint[]; quarterly: FinancialPoint[]; conflicts: { end: string; accn: string }[] } {
   const annual: FinancialPoint[] = [];
   const quarterly: FinancialPoint[] = [];
+  const conflicts: { end: string; accn: string }[] = [];
 
   for (const tag of metric.tags) {
     // Filers sometimes date one period a day apart across filings, so cluster rather than key exactly.
@@ -280,6 +281,12 @@ function buildPoints(
     const instants = new Map<string, InstantCandidate>();
     for (const group of groups) {
       group.sort((a, b) => a.filed.localeCompare(b.filed) || a.accn.localeCompare(b.accn));
+      // One filing reporting two different values for the same period has no revision order: withhold it.
+      const conflicting = group.find((a) => group.some((b) => a.accn === b.accn && a.val !== b.val));
+      if (conflicting) {
+        conflicts.push({ end: group[0]!.end, accn: conflicting.accn });
+        continue;
+      }
       const original = group[0]!;
       const latest = group.at(-1)!;
       const label = labelPeriod(group, periodEnds, tag.startsWith("dei:"));
@@ -345,7 +352,7 @@ function buildPoints(
   }
 
   const newestFirst = (a: FinancialPoint, b: FinancialPoint) => b.period_end.localeCompare(a.period_end);
-  return { annual: annual.sort(newestFirst), quarterly: quarterly.sort(newestFirst) };
+  return { annual: annual.sort(newestFirst), quarterly: quarterly.sort(newestFirst), conflicts };
 }
 
 export async function extractXbrlFinancials(
@@ -373,6 +380,7 @@ export async function extractXbrlFinancials(
   const findings: EdgarPulseFinding[] = [];
   let missing = 0;
   let stale = 0;
+  let conflicted = 0;
   let latestAnnualEnd = "";
 
   for (const name of input.metrics) {
@@ -385,6 +393,17 @@ export async function extractXbrlFinancials(
         severity: "warning",
         locator: name,
         message: `No usable value under ${definition.tags.join(", ")}.`,
+      });
+    }
+    if (points.conflicts.length > 0) {
+      conflicted += 1;
+      findings.push({
+        id: `CONFLICTING_FILING_VALUES:${name}`,
+        severity: "warning",
+        locator: name,
+        message: `Withheld ${points.conflicts.length} period(s) that one filing reports with two values: ${points.conflicts
+          .map((conflict) => `${conflict.end} (${conflict.accn})`)
+          .join("; ")}.`,
       });
     }
     const newestPoint = [points.annual[0]?.period_end, points.quarterly[0]?.period_end]
@@ -435,7 +454,7 @@ export async function extractXbrlFinancials(
   return buildReceipt({
     tool: "extract_xbrl_financials",
     target: { cik, metrics: input.metrics, years: input.years, quarters: input.quarters },
-    status: missing + stale > 0 ? "partial" : "pass",
+    status: missing + stale + conflicted > 0 ? "partial" : "pass",
     summary: `${input.metrics.length - missing}/${input.metrics.length} metric(s) extracted for ${entityName} (CIK ${cik}).`,
     data: { cik, entity_name: entityName, metrics },
     findings,
